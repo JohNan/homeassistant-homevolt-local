@@ -1,0 +1,150 @@
+{
+  "device": {
+    "system": {
+      "name": "System"
+    },
+    "inverter": {
+      "name": "Växelriktare {inverter_num}"
+    },
+    "battery": {
+      "name": "Växelriktare {inverter_num} Batteri {battery_num}"
+    },
+    "grid": {
+      "name": "Elnät"
+    },
+    "solar": {
+      "name": "Solceller"
+    },
+    "load": {
+      "name": "Förbrukning"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status"
+      },
+      "current_schedule": {
+        "name": "Aktuellt schema"
+      },
+      "error": {
+        "name": "Fel"
+      },
+      "energy_discharged": {
+        "name": "Urladdad energi"
+      },
+      "energy_charged": {
+        "name": "Laddad energi"
+      },
+      "energy_produced": {
+        "name": "Producerad energi"
+      },
+      "energy_consumed": {
+        "name": "Förbrukad energi"
+      },
+      "rated_capacity": {
+        "name": "Nominell kapacitet"
+      },
+      "charge_status": {
+        "name": "Laddningsstatus"
+      },
+      "energy_imported": {
+        "name": "Importerad energi"
+      },
+      "energy_exported": {
+        "name": "Exporterad energi"
+      },
+      "packet_delivery_rate": {
+        "name": "Paketleveransgrad"
+      },
+      "max_temperature": {
+        "name": "Högsta temperatur"
+      },
+      "min_temperature": {
+        "name": "Lägsta temperatur"
+      }
+    },
+    "switch": {
+      "local_mode": {
+        "name": "Lokalt läge"
+      }
+    }
+  },
+  "config": {
+    "step": {
+      "user": {
+        "title": "Anslut till Homevolt Local",
+        "description": "Konfigurera Homevolt Local-integrationen med ditt första system",
+        "data": {
+          "host": "IP-adress eller värdnamn",
+          "password": "Lösenord (lämna tomt om autentisering är inaktiverad)",
+          "verify_ssl": "Verifiera SSL-certifikat",
+          "scan_interval": "Uppdateringsintervall (sekunder)",
+          "timeout": "Tidsgräns (sekunder)"
+        }
+      },
+      "add_host": {
+        "title": "Lägg till ytterligare system (valfritt)",
+        "description": "Lägg eventuellt till ett annat Homevolt-system som är kopplat till ditt första system. Lämna fältet för IP-adress eller värdnamn tomt för att hoppa över detta steg.",
+        "data": {
+          "host": "IP-adress eller värdnamn (valfritt)",
+          "add_another": "Lägg till ytterligare ett system efter detta"
+        }
+      },
+      "select_main": {
+        "title": "Välj huvudsystem",
+        "description": "Välj vilket system som ska betraktas som huvudsystem",
+        "data": {
+          "main_host": "Huvudsystem"
+        }
+      },
+      "confirm": {
+        "title": "Bekräfta konfiguration",
+        "description": "Följande system kommer att konfigureras: {hosts}"
+      },
+      "zeroconf_confirm": {
+        "title": "Homevolt-enhet upptäckt",
+        "description": "En Homevolt-enhet hittades på {host}. Ange lösenord om autentisering är aktiverad.",
+        "data": {
+          "password": "Lösenord (lämna tomt om autentisering är inaktiverad)",
+          "verify_ssl": "Verifiera SSL-certifikat"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Det gick inte att ansluta",
+      "invalid_auth": "Ogiltig autentisering",
+      "invalid_resource": "Ogiltigt format för IP-adress eller värdnamn",
+      "duplicate_host": "Den här IP-adressen eller värdnamnet finns redan i listan",
+      "missing_device_id": "Enheten returnerade inget giltigt ID (ecu_id). Försök igen eller kontrollera enheten.",
+      "unknown": "Oväntat fel"
+    },
+    "abort": {
+      "already_configured": "En Homevolt Local-integration med ett av dessa system är redan konfigurerad",
+      "not_homevolt": "Den upptäckta enheten är inte en Homevolt-enhet",
+      "missing_device_id": "Enheten returnerade inget giltigt ID"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Alternativ för Homevolt Local",
+        "description": "Konfigurera din Homevolt Local-integration. Ändra IP-adress/värdnamn för att uppdatera anslutningsadressen.",
+        "data": {
+          "host": "IP-adress eller värdnamn (t.ex. 192.168.1.100)",
+          "password": "Lösenord (lämna tomt om autentisering är inaktiverad)",
+          "verify_ssl": "Verifiera SSL-certifikat",
+          "scan_interval": "Uppdateringsintervall (sekunder)",
+          "timeout": "Tidsgräns (sekunder)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Det gick inte att ansluta till adressen",
+      "invalid_auth": "Ogiltig autentisering",
+      "invalid_resource": "Ogiltigt format för IP-adress eller värdnamn",
+      "missing_device_id": "Enheten returnerade inget giltigt ID (ecu_id). Försök igen eller kontrollera enheten.",
+      "unknown": "Oväntat fel"
+    }
+  }
+}

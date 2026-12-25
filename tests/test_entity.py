@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from homeassistant.helpers.device_registry import DeviceEntryType
 
+from custom_components.homevolt_local import entity as entity_module
 from custom_components.homevolt_local.const import DOMAIN
 from custom_components.homevolt_local.entity import (
     MANUFACTURER,
@@ -26,6 +27,14 @@ def create_mock_coordinator(
     coordinator.data = data
     coordinator.get_main_device_id.return_value = main_device_id
     return coordinator
+
+
+def assert_via_device_linkage(device_info: dict, expected_parent: str) -> None:
+    """Assert legacy via_device on HA < 2026.8, or absence on HA >= 2026.8."""
+    if entity_module._SUPPORTS_VIA_DEVICE_ID:
+        assert "via_device" not in device_info
+    else:
+        assert device_info.get("via_device") == (DOMAIN, expected_parent)
 
 
 def create_test_homevolt_data(
@@ -183,7 +192,7 @@ class TestHomevoltEntityDeviceInfo:
         assert device_info.get("manufacturer") == MANUFACTURER
         model = device_info.get("model")
         assert model is not None and "1.0.0" in model
-        assert device_info.get("via_device") == (DOMAIN, "homevolt_test_123")
+        assert_via_device_linkage(dict(device_info), "homevolt_test_123")
         assert device_info.get("sw_version") == "1.0.0"
         assert device_info.get("hw_version") == "INV000"
 
@@ -197,7 +206,7 @@ class TestHomevoltEntityDeviceInfo:
         assert device_info.get("identifiers") == {(DOMAIN, "ems_unknown_0")}
         assert device_info.get("translation_key") == "inverter"
         assert device_info.get("translation_placeholders") == {"inverter_num": "1"}
-        assert device_info.get("via_device") == (DOMAIN, "homevolt_test_123")
+        assert_via_device_linkage(dict(device_info), "homevolt_test_123")
 
     def test_ems_device_info_index_out_of_range(self) -> None:
         """Test EMS device info with out-of-range index falls back."""
@@ -227,7 +236,7 @@ class TestHomevoltEntityDeviceInfo:
         }
         assert device_info.get("manufacturer") == MANUFACTURER
         assert device_info.get("model") == "Battery Module"
-        assert device_info.get("via_device") == (DOMAIN, "ems_ecu_000")
+        assert_via_device_linkage(dict(device_info), "ems_ecu_000")
         assert device_info.get("sw_version") == "2.1.0"
         assert device_info.get("hw_version") == "BMS0001"
 
@@ -244,7 +253,7 @@ class TestHomevoltEntityDeviceInfo:
             "inverter_num": "1",
             "battery_num": "2",
         }
-        assert device_info.get("via_device") == (DOMAIN, "homevolt_test_123")
+        assert_via_device_linkage(dict(device_info), "homevolt_test_123")
 
     def test_bms_device_info_bms_index_out_of_range(self) -> None:
         """Test BMS device info with out-of-range bms_index falls back."""
@@ -270,7 +279,7 @@ class TestHomevoltEntityDeviceInfo:
         assert device_info.get("manufacturer") == MANUFACTURER
         model = device_info.get("model")
         assert model is not None and "Grid" in model
-        assert device_info.get("via_device") == (DOMAIN, "homevolt_test_123")
+        assert_via_device_linkage(dict(device_info), "homevolt_test_123")
 
     def test_sensor_device_info_solar(self) -> None:
         """Test device info for solar sensor."""
@@ -308,7 +317,7 @@ class TestHomevoltEntityDeviceInfo:
         assert device_info.get("identifiers") == {(DOMAIN, "sensor_unknown_0")}
         assert device_info.get("name") == "Sensor 1"
         assert device_info.get("model") == "Sensor"
-        assert device_info.get("via_device") == (DOMAIN, "homevolt_test_123")
+        assert_via_device_linkage(dict(device_info), "homevolt_test_123")
 
     def test_sensor_device_info_unknown_type(self) -> None:
         """Test sensor device info for unknown sensor type."""
@@ -491,8 +500,9 @@ class TestEdgeCases:
 
         device_info = entity.device_info
 
-        # Should handle gracefully with fallback bms serial
+        # Should handle gracefully with fallback bms serial without emitting fake serial_number
         assert "bms_ecu_test" in str(device_info.get("identifiers"))
+        assert device_info.get("serial_number") is None
 
     def test_ems_with_missing_ecu_id(self) -> None:
         """Test EMS device with missing ECU ID."""
@@ -548,3 +558,86 @@ class TestEdgeCases:
 
         # Should use "unknown" as euid
         assert device_info.get("identifiers") == {(DOMAIN, "sensor_unknown")}
+
+
+class TestViaDeviceAndSerialNumber:
+    """Tests for via_device_id migration and serial_number population."""
+
+    def test_ems_and_bms_serial_number_populated(self) -> None:
+        """Test serial_number is set on EMS and BMS DeviceInfo."""
+        data = create_test_homevolt_data(ems_count=1, bms_per_ems=2)
+        coordinator = create_mock_coordinator(data=data, main_device_id="test_123")
+
+        ems_info = HomevoltEntity(coordinator, ems_index=0).device_info
+        assert ems_info.get("serial_number") == "INV000"
+        assert ems_info.get("hw_version") == "INV000"
+
+        bms_info = HomevoltEntity(coordinator, ems_index=0, bms_index=1).device_info
+        assert bms_info.get("serial_number") == "BMS0001"
+        assert bms_info.get("hw_version") == "BMS0001"
+
+    def test_via_device_id_used_when_supported(self) -> None:
+        """Test via_device_id uses async_get_device_by_identifier without legacy API."""
+        data = create_test_homevolt_data(ems_count=1, bms_per_ems=1, sensor_count=1)
+        coordinator = create_mock_coordinator(data=data, main_device_id="test_123")
+        coordinator.hass = MagicMock()
+        coordinator.entry_id = "entry_abc"
+
+        fake_parent_map = {
+            (DOMAIN, "homevolt_test_123"): MagicMock(id="sys_reg_id"),
+            (DOMAIN, "ems_ecu_000"): MagicMock(id="ems_reg_id"),
+        }
+        fake_reg = MagicMock()
+        fake_reg.async_get_device_by_identifier.side_effect = lambda ident, entry_id: (
+            fake_parent_map.get(ident) if entry_id == "entry_abc" else None
+        )
+
+        with (
+            patch.object(entity_module, "_SUPPORTS_VIA_DEVICE_ID", True),
+            patch.object(entity_module.dr, "async_get", return_value=fake_reg),
+        ):
+            ems_info = HomevoltEntity(coordinator, ems_index=0).device_info
+            bms_info = HomevoltEntity(coordinator, ems_index=0, bms_index=0).device_info
+            sensor_info = HomevoltEntity(coordinator, sensor_index=0).device_info
+
+        assert dict(ems_info).get("via_device_id") == "sys_reg_id"
+        assert "via_device" not in ems_info
+        assert dict(bms_info).get("via_device_id") == "ems_reg_id"
+        assert "via_device" not in bms_info
+        assert dict(sensor_info).get("via_device_id") == "sys_reg_id"
+        assert "via_device" not in sensor_info
+        fake_reg.async_get_device.assert_not_called()
+
+    def test_via_device_id_omitted_when_parent_missing(self) -> None:
+        """Test neither via_device nor via_device_id is set if parent lookup misses."""
+        data = create_test_homevolt_data(ems_count=1, bms_per_ems=1, sensor_count=1)
+        coordinator = create_mock_coordinator(data=data, main_device_id="test_123")
+        coordinator.hass = MagicMock()
+        coordinator.entry_id = "entry_abc"
+
+        fake_reg = MagicMock()
+        fake_reg.async_get_device_by_identifier.return_value = None
+
+        with (
+            patch.object(entity_module, "_SUPPORTS_VIA_DEVICE_ID", True),
+            patch.object(entity_module.dr, "async_get", return_value=fake_reg),
+        ):
+            ems_info = HomevoltEntity(coordinator, ems_index=0).device_info
+
+        assert "via_device_id" not in ems_info
+        assert "via_device" not in ems_info
+        fake_reg.async_get_device.assert_not_called()
+
+    def test_via_device_fallback_when_unsupported(self) -> None:
+        """Test legacy via_device tuple is used when via_device_id is unsupported."""
+        data = create_test_homevolt_data(ems_count=1, bms_per_ems=1, sensor_count=1)
+        coordinator = create_mock_coordinator(data=data, main_device_id="test_123")
+
+        with patch.object(entity_module, "_SUPPORTS_VIA_DEVICE_ID", False):
+            ems_info = HomevoltEntity(coordinator, ems_index=0).device_info
+            bms_info = HomevoltEntity(coordinator, ems_index=0, bms_index=0).device_info
+            sensor_info = HomevoltEntity(coordinator, sensor_index=0).device_info
+
+        assert ems_info.get("via_device") == (DOMAIN, "homevolt_test_123")
+        assert bms_info.get("via_device") == (DOMAIN, "ems_ecu_000")
+        assert sensor_info.get("via_device") == (DOMAIN, "homevolt_test_123")
