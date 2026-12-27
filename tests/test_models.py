@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from custom_components.homevolt_local.models import (
+    EmsData,
     EmsDevice,
     HomevoltData,
     ScheduleEntry,
@@ -72,6 +73,16 @@ class TestEmsDevice:
 
         assert isinstance(ems_device, EmsDevice)
         assert ems_device.ecu_id == 0
+        assert ems_device.ems_data.soc_avg is None
+
+
+class TestEmsData:
+    """Tests for EmsData model."""
+
+    def test_soc_avg_missing_and_zero(self) -> None:
+        """Test omitted soc_avg is None while explicit 0 is preserved."""
+        assert EmsData.from_dict({}).soc_avg is None
+        assert EmsData.from_dict({"soc_avg": 0}).soc_avg == 0
 
 
 class TestSensorData:
@@ -94,6 +105,27 @@ class TestSensorData:
         assert len(sensor_data.phase) == 1
         assert sensor_data.phase[0].voltage == 230.0
         assert sensor_data.total_power == 1150
+
+    def test_from_dict_function_and_null_phase_values(self) -> None:
+        """Test SensorData maps 'function' to type and accepts null phase values."""
+        data = {
+            "function": "grid",
+            "node_id": 3,
+            "euid": "sensor3",
+            "rssi": -78.0,
+            "frequency": 49.95,
+            "phase": [{"voltage": 235.1, "amp": None, "power": None, "pf": None}],
+            "total_power": 0,
+        }
+        sensor_data = SensorData.from_dict(data)
+
+        assert sensor_data.type == "grid"
+        assert sensor_data.rssi == -78.0
+        assert sensor_data.frequency == 49.95
+        assert sensor_data.phase[0].voltage == 235.1
+        assert sensor_data.phase[0].amp is None
+        assert sensor_data.phase[0].power is None
+        assert sensor_data.phase[0].pf is None
 
 
 class TestScheduleEntry:

@@ -55,6 +55,7 @@ ATTR_PHASE = "phase"
 
 # Sensor identification attributes
 ATTR_TYPE = "type"
+ATTR_FUNCTION = "function"
 ATTR_NODE_ID = "node_id"
 ATTR_EUID = "euid"
 ATTR_AVAILABLE = "available"

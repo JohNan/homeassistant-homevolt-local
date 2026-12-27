@@ -14,6 +14,18 @@ from custom_components.homevolt_local.const import DOMAIN
 from .conftest import setup_integration
 
 
+def _get_device(
+    device_registry: dr.DeviceRegistry,
+    identifier: tuple[str, str],
+    entry_id: str,
+) -> dr.DeviceEntry | None:
+    """Look up a device compatible with both HA < 2026.8 and HA >= 2026.8."""
+    lookup = getattr(device_registry, "async_get_device_by_identifier", None)
+    if lookup is not None:
+        return lookup(identifier, entry_id)
+    return device_registry.async_get_device(identifiers={identifier})
+
+
 async def test_add_schedule_service(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
@@ -24,8 +36,8 @@ async def test_add_schedule_service(
 
     # Get device entry
     device_registry = dr.async_get(hass)
-    device = device_registry.async_get_device(
-        identifiers={(DOMAIN, "homevolt_test_ecu_123")}
+    device = _get_device(
+        device_registry, (DOMAIN, "homevolt_test_ecu_123"), mock_config_entry.entry_id
     )
     assert device is not None
 
@@ -72,9 +84,10 @@ async def test_set_schedule_service_immediate_charge(
     await setup_integration(hass, mock_config_entry)
 
     device_registry = dr.async_get(hass)
-    device = device_registry.async_get_device(
-        identifiers={(DOMAIN, "homevolt_test_ecu_123")}
+    device = _get_device(
+        device_registry, (DOMAIN, "homevolt_test_ecu_123"), mock_config_entry.entry_id
     )
+    assert device is not None
 
     await hass.services.async_call(
         DOMAIN,

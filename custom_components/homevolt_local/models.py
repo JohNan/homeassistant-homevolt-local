@@ -15,6 +15,7 @@ from .const import (
     ATTR_ENERGY_EXPORTED,
     ATTR_ENERGY_IMPORTED,
     ATTR_EUID,
+    ATTR_FUNCTION,
     ATTR_INV_INFO,
     ATTR_NODE_ID,
     ATTR_PHASE,
@@ -191,7 +192,7 @@ class EmsData:
     sys_temp: int
     avail_cap: int
     freq_res_state: int
-    soc_avg: int
+    soc_avg: int | float | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> EmsData:
@@ -217,7 +218,7 @@ class EmsData:
             sys_temp=data.get("sys_temp", 0),
             avail_cap=data.get("avail_cap", 0),
             freq_res_state=data.get("freq_res_state", 0),
-            soc_avg=data.get("soc_avg", 0),
+            soc_avg=data.get("soc_avg"),
         )
 
 
@@ -341,10 +342,10 @@ class EmsAggregate:
 class PhaseData:
     """Model for phase data."""
 
-    voltage: float
-    amp: float
-    power: float
-    pf: float
+    voltage: float | None
+    amp: float | None
+    power: float | None
+    pf: float | None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> PhaseData:
@@ -366,11 +367,11 @@ class SensorData:
     euid: str
     interface: int
     available: bool
-    rssi: int
+    rssi: float
     average_rssi: float
     pdr: float
     phase: list[PhaseData]
-    frequency: int
+    frequency: float
     total_power: int
     energy_imported: float
     energy_exported: float
@@ -380,7 +381,7 @@ class SensorData:
     def from_dict(cls, data: dict[str, Any]) -> SensorData:
         """Create a SensorData object from a dictionary."""
         return cls(
-            type=data.get(ATTR_TYPE, ""),
+            type=data.get(ATTR_TYPE) or data.get(ATTR_FUNCTION, ""),
             node_id=data.get(ATTR_NODE_ID, 0),
             euid=data.get(ATTR_EUID, ""),
             interface=data.get("interface", 0),
@@ -481,7 +482,7 @@ class EmsDevice:
                     sys_temp=0,
                     avail_cap=0,
                     freq_res_state=0,
-                    soc_avg=0,
+                    soc_avg=None,
                 ),
                 bms_data=[],
                 ems_prediction=EmsPrediction(
@@ -566,7 +567,7 @@ class EmsDevice:
                 sys_temp=0,
                 avail_cap=0,
                 freq_res_state=0,
-                soc_avg=0,
+                soc_avg=None,
             ),
             bms_data=[BmsData.from_dict(bms) for bms in data.get("bms_data", [])],
             ems_prediction=EmsPrediction.from_dict(data.get("ems_prediction", {}))

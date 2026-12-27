@@ -356,3 +356,67 @@ async def test_multi_host_aggregates_system_energy_and_power(
     assert data.aggregated.ems_aggregate.exported_kwh == 170.0
     assert data.aggregated.ems_info.rated_capacity == 12000
     assert data.aggregated.ems_info.rated_power == 6000
+
+
+async def test_single_host_stacked_ems_preserves_soc_and_deduplicates_function_sensors(
+    hass: HomeAssistant,
+) -> None:
+    """Test single-host 2-EMS payload preserves ECU soc_avg and deduplicates sensors."""
+    coordinator = HomevoltDataUpdateCoordinator(
+        hass=hass,
+        logger=logging.getLogger(__name__),
+        entry_id="test_entry",
+        resources=["http://192.168.1.100/ems.json"],
+        hosts=["http://192.168.1.100"],
+        main_host="http://192.168.1.100",
+        ecu_id=None,
+        username=None,
+        password=None,
+        verify_ssl=False,
+        update_interval=timedelta(seconds=30),
+    )
+
+    mock_response = {
+        "aggregated": {
+            "ems_data": {
+                "state_str": "Running",
+                "soc_avg": 3556,
+                "power": -17,
+                "energy_produced": 9785406,
+                "energy_consumed": 10772800,
+            },
+            "error_str": "No error",
+        },
+        "ems": [
+            {
+                "ecu_id": "ecu_1",
+                "ems_data": {"state_str": "Running", "soc_avg": 3600, "power": -9},
+                "ems_info": {"rated_capacity": 13304, "rated_power": 6000},
+                "ems_aggregate": {"imported_kwh": 50.0, "exported_kwh": 60.0},
+            },
+            {
+                "ecu_id": "ecu_2",
+                "ems_data": {"state_str": "Running", "soc_avg": 3400, "power": -8},
+                "ems_info": {"rated_capacity": 13304, "rated_power": 6000},
+                "ems_aggregate": {"imported_kwh": 40.0, "exported_kwh": 50.0},
+            },
+        ],
+        "sensors": [
+            {"function": "grid", "euid": "sensor_grid_1", "total_power": 100},
+            {"function": "grid", "euid": "sensor_grid_1", "total_power": 100},
+            {"function": "load", "euid": "0000000000000000", "total_power": -100},
+            {"function": "solar", "euid": "0000000000000000", "total_power": 0},
+        ],
+    }
+
+    with (
+        patch.object(coordinator, "_fetch_resource_data", return_value=mock_response),
+        patch.object(coordinator, "_fetch_schedule_data", return_value={}),
+    ):
+        data = await coordinator._async_update_data()
+
+    # ECU's asymmetric aggregated soc_avg must be preserved (not replaced by 3500.0)
+    assert data.aggregated.ems_data.soc_avg == 3556
+    # Duplicate function-keyed grid sensor removed, distinct null-euid sensors kept
+    assert len(data.sensors) == 3
+    assert [s.type for s in data.sensors] == ["grid", "load", "solar"]

@@ -21,6 +21,7 @@ from .const import (
     ATTR_ECU_ID,
     ATTR_EMS,
     ATTR_EUID,
+    ATTR_FUNCTION,
     ATTR_SENSORS,
     ATTR_TYPE,
     BMS_DATA_INDEX_TOTAL,
@@ -476,7 +477,7 @@ class HomevoltDataUpdateCoordinator(DataUpdateCoordinator[HomevoltData]):
         result: list[dict[str, Any]] = []
         for sensor in sensor_list:
             euid = sensor.get(ATTR_EUID)
-            sensor_type = sensor.get(ATTR_TYPE)
+            sensor_type = sensor.get(ATTR_TYPE) or sensor.get(ATTR_FUNCTION)
             if euid and sensor_type:
                 key = (euid, sensor_type)
                 if key not in seen_keys:
@@ -553,11 +554,13 @@ class HomevoltDataUpdateCoordinator(DataUpdateCoordinator[HomevoltData]):
                     # Using both because some sensors may have default/empty
                     # euid values like "0000000000000000"
                     euid = sensor.get(ATTR_EUID)
-                    sensor_type = sensor.get(ATTR_TYPE)
+                    sensor_type = sensor.get(ATTR_TYPE) or sensor.get(ATTR_FUNCTION)
                     if euid and sensor_type:
                         # Check for duplicate by both euid and type
                         if not any(
-                            s.get(ATTR_EUID) == euid and s.get(ATTR_TYPE) == sensor_type
+                            s.get(ATTR_EUID) == euid
+                            and (s.get(ATTR_TYPE) or s.get(ATTR_FUNCTION))
+                            == sensor_type
                             for s in all_sensors
                         ):
                             all_sensors.append(sensor)
@@ -596,7 +599,7 @@ class HomevoltDataUpdateCoordinator(DataUpdateCoordinator[HomevoltData]):
                 for e in all_ems
                 if e.get("ems_data", {}).get("soc_avg") is not None
             ]
-            if soc_values:
+            if soc_values and (len(results) > 1 or agg_ems_data.get("soc_avg") is None):
                 agg_ems_data["soc_avg"] = sum(soc_values) / len(soc_values)
 
             agg_ems_aggregate["imported_kwh"] = sum(
@@ -618,9 +621,7 @@ class HomevoltDataUpdateCoordinator(DataUpdateCoordinator[HomevoltData]):
             if agg_bms_data and len(agg_bms_data) > BMS_DATA_INDEX_TOTAL and soc_values:
                 bms_total = dict(agg_bms_data[BMS_DATA_INDEX_TOTAL])
                 avg_soc = sum(soc_values) / len(soc_values)
-                bms_total["soc"] = (
-                    int(avg_soc * 100) if avg_soc <= 100 else int(avg_soc)
-                )
+                bms_total["soc"] = round(avg_soc)
                 agg_bms_data[BMS_DATA_INDEX_TOTAL] = bms_total
                 agg["bms_data"] = agg_bms_data
 
@@ -639,7 +640,8 @@ class HomevoltDataUpdateCoordinator(DataUpdateCoordinator[HomevoltData]):
             # Debug: log sensor details for troubleshooting duplicates
             if all_sensors:
                 sensor_summary = [
-                    f"{s.get(ATTR_TYPE)}:{s.get(ATTR_EUID, 'no-euid')}"
+                    f"{s.get(ATTR_TYPE) or s.get(ATTR_FUNCTION)}:"
+                    f"{s.get(ATTR_EUID, 'no-euid')}"
                     for s in all_sensors
                 ]
                 self.logger.debug("Merged sensors: %s", sensor_summary)

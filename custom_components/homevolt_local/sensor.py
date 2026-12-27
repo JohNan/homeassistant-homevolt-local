@@ -180,17 +180,32 @@ def _battery_icon_for_bms(data: HomevoltData, ems_index: int, bms_index: int) ->
         return "mdi:battery-unknown"
 
 
+def _get_aggregated_soc(data: HomevoltData) -> float | None:
+    """Return aggregated system SOC as a percentage (0..100)."""
+    if not data.aggregated:
+        return None
+    if data.aggregated.ems_data and data.aggregated.ems_data.soc_avg is not None:
+        return float(data.aggregated.ems_data.soc_avg) / 100
+    if (
+        data.aggregated.bms_data
+        and len(data.aggregated.bms_data) > BMS_DATA_INDEX_TOTAL
+    ):
+        return float(data.aggregated.bms_data[BMS_DATA_INDEX_TOTAL].soc) / 100
+    if data.ems:
+        ems_socs = [
+            float(ems.ems_data.soc_avg) / 100
+            for ems in data.ems
+            if ems.ems_data and ems.ems_data.soc_avg is not None
+        ]
+        if ems_socs:
+            return sum(ems_socs) / len(ems_socs)
+    return None
+
+
 def _battery_icon_for_aggregated(data: HomevoltData) -> str:
     """Return battery icon for aggregated total SOC."""
     try:
-        soc = None
-        if (
-            data.aggregated
-            and data.aggregated.bms_data
-            and len(data.aggregated.bms_data) > BMS_DATA_INDEX_TOTAL
-        ):
-            raw = data.aggregated.bms_data[BMS_DATA_INDEX_TOTAL].soc
-            soc = float(raw) / 100 if raw is not None else None
+        soc = _get_aggregated_soc(data)
         charging = False
         try:
             op = data.aggregated.op_state_str
@@ -282,12 +297,7 @@ SENSOR_DESCRIPTIONS: tuple[HomevoltSensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
         icon_fn=_battery_icon_for_aggregated,
-        value_fn=lambda data: (
-            float(data.aggregated.bms_data[BMS_DATA_INDEX_TOTAL].soc) / 100
-            if data.aggregated.bms_data
-            and len(data.aggregated.bms_data) > BMS_DATA_INDEX_TOTAL
-            else None
-        ),
+        value_fn=_get_aggregated_soc,
     ),
     HomevoltSensorEntityDescription(
         key="power",
@@ -926,6 +936,8 @@ async def async_setup_entry(
                         icon_fn=lambda data, i=idx: _battery_icon_for_ems(data, i),
                         value_fn=lambda data, i=idx: (
                             float(data.ems[i].ems_data.soc_avg) / 100
+                            if data.ems[i].ems_data.soc_avg is not None
+                            else None
                         ),
                         device_specific=True,
                     ),
