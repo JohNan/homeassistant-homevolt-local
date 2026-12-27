@@ -24,12 +24,14 @@ updates:
         patterns:
           - "homeassistant"
           - "pytest-homeassistant-custom-component"
+          - "voluptuous"
       python-minor-patch:
         patterns:
           - "*"
         exclude-patterns:
           - "homeassistant"
           - "pytest-homeassistant-custom-component"
+          - "voluptuous"
         update-types:
           - "minor"
           - "patch"
