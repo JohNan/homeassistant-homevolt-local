@@ -1,66 +1,59 @@
 ---
 name-template: "v$RESOLVED_VERSION"
 tag-template: "v$RESOLVED_VERSION"
-change-template: "- $TITLE @$AUTHOR (#$NUMBER)"
+change-template: "- $CHANGE_TITLE $CHANGE_AUTHORS ($CHANGE_REFERENCE)"
 sort-direction: ascending
 
 categories:
   - title: "🚨 Breaking changes"
-    labels:
-      - "breaking-change"
+    semver-increment: "major"
+    when:
+      label: "breaking-change"
   - title: "✨ New features"
-    labels:
-      - "new-feature"
-      - "feature"
+    semver-increment: "minor"
+    when:
+      labels:
+        - "new-feature"
+        - "feature"
   - title: "🐛 Bug fixes"
-    labels:
-      - "bugfix"
-      - "bug"
-      - "fix"
+    when:
+      labels:
+        - "bugfix"
+        - "bug"
+        - "fix"
   - title: "🚀 Enhancements"
-    labels:
-      - "enhancement"
-      - "refactor"
-      - "performance"
+    when:
+      labels:
+        - "enhancement"
+        - "refactor"
+        - "performance"
   - title: "🧰 Maintenance"
-    labels:
-      - "maintenance"
-      - "chore"
-      - "ci"
+    when:
+      labels:
+        - "maintenance"
+        - "chore"
+        - "ci"
   - title: "📚 Documentation"
-    labels:
-      - "documentation"
-      - "docs"
+    when:
+      labels:
+        - "documentation"
+        - "docs"
   - title: "⬆️ Dependency updates"
-    labels:
-      - "dependencies"
-
-exclude-labels:
-  - "skip-changelog"
-
-version-resolver:
-  major:
-    labels:
-      - "major"
-      - "breaking-change"
-  minor:
-    labels:
-      - "minor"
-      - "new-feature"
-      - "feature"
-  patch:
-    labels:
-      - "bugfix"
-      - "bug"
-      - "fix"
-      - "chore"
-      - "ci"
-      - "dependencies"
-      - "documentation"
-      - "enhancement"
-      - "performance"
-      - "refactor"
-  default: patch
+    when:
+      label: "dependencies"
+  - type: "pre-exclude"
+    when:
+      label: "skip-changelog"
+  - type: "version-resolver"
+    semver-increment: "major"
+    when:
+      label: "major"
+  - type: "version-resolver"
+    semver-increment: "minor"
+    when:
+      label: "minor"
+  - type: "version-resolver"
+    semver-increment: "patch"
 
 template: |
   ## What's Changed
