@@ -1,3 +1,5 @@
+# Keep runtime integration syntax Python 3.13-compatible with HA 2025.12+ (hacs.json)
+target-version = "py313"
 line-length = 88
 
 [lint]
