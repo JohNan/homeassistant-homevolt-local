@@ -293,7 +293,7 @@ For more details, see [PyCharm Dev Container documentation](https://www.jetbrain
 #### What the Dev Container Provides
 
 The development container will:
-- Set up a Python 3.13 environment
+- Set up a Python 3.14 environment
 - Install all required dependencies via `scripts/setup`
 - Forward port 8123 for Home Assistant access
 - Configure the IDE with recommended extensions and settings
